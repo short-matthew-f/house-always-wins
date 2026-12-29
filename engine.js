@@ -9,7 +9,7 @@ const Pit=(()=>{
  const guns=['Halo','Live wire','Buckshot'];
  const wheelNames=['Power','Haste','Heart','Debt'];
  const wheel=[0,3,1,0,2,3,1,0];
- const perks=['widow','loaded','coat'];
+ const perks=['widow','loaded','coat','kit'];
  const base=()=>({souls:0,wins:0,runs:0,perks:[],history:[],sound:true});
  function rng(s){
   s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296
@@ -20,24 +20,49 @@ const Pit=(()=>{
     earned:0,t:0,kills:0,elite:false,phase:'fight',down:false,nudged:false,uid:0};
   room(s,0);return s
  }
+ // Each floor is banked independently. Old saves keep their most recent winning kit.
+ function ticket(meta){
+  if(!meta.wins)return null;
+  return meta.ticket||meta.history.find(h=>h.win&&h.room===2)||{weapon:0,level:1,bonus:0}
+ }
+ function prize(s,bonus){
+  s.bonus=bonus;
+  if(bonus===0)s.power=1.5;
+  if(bonus===1)s.haste=1.75;
+  if(bonus===2){s.max+=40;s.hp+=40}
+  if(bonus===3)s.power=1.25
+ }
+ function upstairs(meta,seed){
+  const gear=ticket(meta);
+  if(!gear)return null;
+  const s=start(meta,seed);
+  s.weapon=gear.weapon;s.level=gear.level;prize(s,gear.bonus);
+  s.respins=1+Number(s.perks.includes('kit'));s.shields=0;s.gold=0;
+  room(s,3);return s
+ }
  const maps=[
   [[0,'cc'],[2.8,'ccc'],[5.8,'ctcb'],[9,'ccbc'],[13,'tccbc'],[17,'btcbcc']],
   [[0,'ctcc'],[2.6,'ccbbc'],[6,'tctccb'],[9,'cbcbc'],[13,'ccctcc'],[17,'bctcbt'],[21,'bcbtccb']],
-  [[0,'D']]
+  [[0,'D']],
+  [[0,'ccg'],[3,'bccb'],[6,'gcct'],[9,'bbcgcc'],[12,'ggbcc'],[15,'tcgccb'],[18,'cbgtgbc']],
+  [[0,'btgc'],[3,'cgcgb'],[6,'tcbgcb'],[9,'bbctgc'],[12,'gtcgbc'],[15,'tccgcgg'],[18,'bbcggtc'],[21,'ctggtbcb']],
+  [[0,'L']]
  ];
  function room(s,k){
   s.phase='fight';s.room=k;s.clock=0;s.spawn=0;s.foes=[];s.shots=[];s.rings=[];s.serial=0;
-  s.p={x:180,y:k===2?310:215,r:10,a:-Math.PI/2,dir:-Math.PI/2,dash:0,inv:0,cool:0,fan:0,burst:0,shot:0,ammo:6,reload:0};
+  if(k>=3){s.lane=null;s.strikes=0;s.nextStrike=k===5?1.1:2.5}
+  s.p={x:180,y:k===2||k===5?310:215,r:10,a:-Math.PI/2,dir:-Math.PI/2,dash:0,inv:0,cool:0,fan:0,burst:0,shot:0,ammo:6,reload:0};
  }
  function spawn(s,type,index){
-  const [x,y]=gates[index%12],def={c:[29,11,44],b:[22,10,66],t:[52,13,16],D:[1700,25,44]}[type];
-  const hp=Math.round(def[0]*(s.room===1?(s.elite?1.48:1.14):1));
-  s.foes.push({id:++s.uid,type,x:type==='D'?180:x,y:type==='D'?83:y,r:def[1],hp,max:hp,speed:def[2]*(s.elite&&s.room===1?1.2:1),delay:type==='D'?.45:.56,cd:type==='D'?1.65:1.3+rng(s)*1.5,mode:'walk',age:0,blink:0,blade:0,turn:0,a:0})
+  const [x,y]=gates[index%12],def={c:[29,11,44],b:[22,10,66],t:[52,13,16],D:[1700,25,44],g:[62,13,34],L:[3900,25,0]}[type];
+  const hp=Math.round(def[0]*(s.room===1?(s.elite?1.48:1.14):s.room===3?1.18:s.room===4?(s.elite?1.62:1.32):1));
+  const boss=type==='D'||type==='L';
+  s.foes.push({id:++s.uid,type,x:boss?180:x,y:boss?83:y,r:def[1],hp,max:hp,speed:def[2]*(s.elite&&s.room===1?1.2:1),delay:boss?.45:.56,cd:boss?1.65:1.3+rng(s)*1.5,mode:'walk',age:0,blink:0,blade:0,turn:0,a:0})
  }
  function enter(s,types){
   const n=Math.floor(rng(s)*12);
   for(const [i,type] of [...types].entries()){
-   let gate=(n+[0,5,8,3,10,6,1,9][i])%12;
+   let gate=(n+[0,5,8,3,10,6,1,9,4,11,7,2][i])%12;
    for(let j=0;j<12;j++){
     const [x,y]=gates[gate];
     if(Math.hypot(x-s.p.x,y-s.p.y)>94&&!s.foes.some(f=>f.delay>0&&Math.hypot(x-f.x,y-f.y)<25))break;
@@ -74,6 +99,7 @@ const Pit=(()=>{
  const nearest=(o,arr,except)=>arr.reduce((best,f)=>f.hp>0&&f.delay<=0&&f!==except&&(!best||dist(o,f)<dist(o,best))?f:best,null);
  function hurt(s,amt,emit,source){
   if(s.p.inv>0||s.hp<=0)return;
+  if(s.shields){s.shields--;s.p.inv=.86;emit('block',s.p);return}
   s.last=source+" (−"+amt+" HP)";s.hp=Math.max(0,s.hp-amt);s.p.inv=.79;emit('hurt',s.p,amt)
  }
  function hit(s,f,n,emit){
@@ -107,20 +133,81 @@ const Pit=(()=>{
    if(f.cd<=0){if(f.turn)barrage(s,f,10,emit);f.mode='aim';f.cd=.92;emit('tell',f)}
   }
  }
+ // The same normalized rectangles drive the warning, the flash and the hit check.
+ function laneAt(p,horizontal){
+  return clamp(Math.floor(horizontal?p.y/140:p.x/120),0,2)
+ }
+ function payline(s,emit){
+  const lady=s.foes.find(f=>f.type==='L'),furious=lady&&lady.hp<lady.max/2;
+  if(!s.lane&&s.clock>=s.nextStrike){
+   const horizontal=s.room!==3&&s.strikes%2===1;
+   const here=laneAt(s.p,horizontal);
+   const safe=here===1?(rng(s)<.5?0:2):1;
+   const duration=s.room===3?1.85:furious?1.22:1.56;
+   s.lane={horizontal,safe,duration,ttl:duration};
+   s.strikes++;emit('tell',s.p)
+  }
+  const lane=s.lane;
+  if(!lane)return;
+  const prev=lane.ttl;lane.ttl-=step;
+  if(prev>0&&lane.ttl<=0){
+   lane.paid=laneAt(s.p,lane.horizontal)===lane.safe;
+   if(lane.paid){
+    s.gold++;s.shots=s.shots.filter(q=>!q.hostile);
+    s.p.inv=Math.max(.42,s.p.inv);emit('cash',s.p);
+    for(const f of s.foes)if(f.delay<=0&&f.hp>0){
+     hit(s,f,f.type==='L'?320:50,emit);
+     if(f.type==='L'){f.mode='stun';f.cd=1.35;emit('stun',f)}
+    }
+   }else hurt(s,s.room===3?14:20,emit,'Red lane');
+   s.nextStrike=s.clock+(s.room===3?2.65:s.room===4?2.1:furious?1.4:1.85)
+  }
+  if(lane.ttl<-.24)s.lane=null
+ }
+ function ladyLuck(s,f,emit){
+  if(f.mode==='stun'){
+   if(f.cd<=0){f.mode='walk';f.cd=.7}
+   return
+  }
+  const mad=f.hp<f.max/2;
+  f.x+=clamp(180+114*Math.sin(f.age*1.24)-f.x,-2.4,2.4);
+  f.y+=clamp(105+43*Math.sin(f.age*1.75)-f.y,-1.5,1.5);
+  if(f.cd<=0){
+   f.turn++;f.cd=mad?1.1:1.45;
+   if(f.turn%2){
+    const a=angle(f,s.p);
+    for(let i=-3;i<=3;i++)bullet(s,f,a+i*.29,151,15,true)
+   }else{
+    barrage(s,f,mad?19:14,emit);
+    if(f.turn%4===2)enter(s,mad?'bg':'bb')
+   }
+   emit('fire',f)
+  }
+ }
+ function scarab(s,f,emit){
+  if(f.mode==='walk'){
+   chase(f,s.p,f.speed*step);
+   if(f.cd<.76){f.mode='aim';f.a=angle(f,s.p)}
+  }else if(f.cd<=0){
+   for(const speed of [104,160,224])bullet(s,f,f.a,speed,14,true);
+   f.cd=2.25;f.mode='walk';emit('fire',f)
+  }
+ }
  function tick(s,input,emit=()=>{}){
   if(s.phase!=='fight')return;
   const dt=step,p=s.p,foes=s.foes;
   s.t+=dt;s.clock+=dt;
   const wave=maps[s.room][s.spawn];
-  if(wave&&s.clock>=wave[0]){enter(s,wave[1]+(s.room===1&&s.elite?(s.spawn%2?'b':'c'):''));s.spawn++}
+  if(wave&&s.clock>=wave[0]){enter(s,wave[1]+((s.room===1||s.room===4)&&s.elite?(s.spawn%2?'b':'c'):''));s.spawn++}
   for(const k of ['inv','cool','fan','dash','shot','reload'])p[k]=Math.max(0,p[k]-dt);
   if(input.x||input.y)p.dir=Math.atan2(input.y,input.x);
   if(input.dash&&!p.cool){
    p.cool=2.35;p.dash=.155;p.roll=p.dir;p.inv=Math.max(p.inv,.35);emit('dash',p)
   }
-  if(input.fan&&!p.fan){p.burst=10;p.fan=6;p.shot=0;p.reload=0;p.ammo=6;emit('fan',p)}
+  if(input.fan&&!p.fan){p.burst=10;p.fan=6-(s.quick||0);p.shot=0;p.reload=0;p.ammo=6;emit('fan',p)}
   if(p.dash)walk(p,p.roll,505*dt);
   else if(input.x||input.y)walk(p,p.dir,127*Math.min(1,Math.hypot(input.x,input.y))*dt);
+  if(s.room>=3)payline(s,emit);
   const target=nearest(p,foes);
   if(target)p.a=angle(p,target);
   if(target&&!p.shot&&!p.reload){
@@ -150,8 +237,10 @@ const Pit=(()=>{
    }
    f.cd-=dt;
    if(f.type==='D')updateBoss(s,f,emit);
+   else if(f.type==='L')ladyLuck(s,f,emit);
    else{
-    if(f.type==='t'){
+    if(f.type==='g')scarab(s,f,emit);
+    else if(f.type==='t'){
      if(dist(f,p)>155)chase(f,p,f.speed*dt);
      if(f.cd<.65&&f.mode==='walk'){f.a=angle(f,{x:p.x+Math.cos(p.dir)*42,y:p.y+Math.sin(p.dir)*42});f.mode='aim'}
      if(f.cd<=0){
@@ -166,14 +255,14 @@ const Pit=(()=>{
     for(const other of foes)if(other!==f&&other.delay<=0)repel(f,other,f.r+other.r-2);
     walk(f,0,0)
    }
-   if(f.mode!=='stun'&&dist(f,p)<f.r+p.r)hurt(s,f.type==='D'?18:12,emit,{c:'Card',b:'Bat',t:'Bellhop',D:'Doorman'}[f.type])
+   if(f.mode!=='stun'&&dist(f,p)<f.r+p.r)hurt(s,f.type==='D'?18:12,emit,{c:'Card',b:'Bat',t:'Bellhop',D:'Doorman',g:'Scarab',L:'Lady Luck'}[f.type])
   }
   for(const q of s.shots){
    q.ttl-=dt;q.x+=q.dx*dt;q.y+=q.dy*dt;
    if(q.x<0||q.y<0||q.x>W||q.y>H||q.hostile&&pillars.some(b=>dist(q,b)<b.r+3))q.ttl=0;
    if(q.ttl<=0)continue;
    if(q.hostile){
-    if(dist(p,q)<p.r+q.r){q.ttl=0;hurt(s,q.hit,emit,q.hit===13?'Chip volley':'Bellhop shot')}
+    if(dist(p,q)<p.r+q.r){q.ttl=0;hurt(s,q.hit,emit,({12:'Bellhop shot',13:'Chip volley',14:'Scarab shot',15:'Lady Luck'})[q.hit])}
    }else{
     const f=foes.find(f=>f.hp>0&&f.delay<=0&&dist(q,f)<f.r+4);
     if(f){q.ttl=0;hit(s,f,q.hit,emit)}
@@ -182,10 +271,23 @@ const Pit=(()=>{
   s.shots=s.shots.filter(q=>q.ttl>0);s.foes=foes.filter(f=>f.hp>0);
   if(s.hp<=0){s.phase='loss';s.earned+=1}
   else if(s.room===2&&!s.foes.some(f=>f.type==='D')){s.phase='win';s.earned+=5}
+  else if(s.room===5&&!s.foes.some(f=>f.type==='L')){s.phase='win';s.earned+=10}
   else if(!s.foes.length&&s.spawn===maps[s.room].length){
+   if(s.room===3){s.earned+=3;s.phase='slots';return}
+   if(s.room===4){
+    s.earned+=s.elite?7:3;
+    s.face=2+Math.floor(rng(s)*7);s.phase='cards';return
+   }
    s.earned+=s.room===0?2:s.elite?5:2;
    s.phase=s.room===0?'dice':'wheel'
   }
+ }
+ const symbols=['7','ϟ','♥'];
+ function payout(s){
+  const count=symbols.map((_,i)=>s.reels.filter(r=>r===i).length);
+  const jackpot=count.includes(3);
+  if(jackpot)count[count.indexOf(3)]++;
+  return {power:count[0]*20,quick:count[1],hp:count[2]*18,jackpot}
  }
  function act(s,cmd){
   const has=k=>s.perks.includes(k);
@@ -211,14 +313,38 @@ const Pit=(()=>{
   }else if(s.phase==='wheel'){
    if(cmd==='red'||cmd==='blue')s.pick=cmd==='red'?0:1;
    if(cmd==='spin'){
-    s.slots=layout(s);s.stop=Math.floor(rng(s)*8);s.bonus=s.slots[s.stop];
-    if(s.bonus===0)s.power=1.5;
-    if(s.bonus===1)s.haste=1.75;
-    if(s.bonus===2){s.max+=40;s.hp+=40}
-    if(s.bonus===3){s.power=1.25;s.hp=Math.max(1,s.hp-18)}
+    s.slots=layout(s);s.stop=Math.floor(rng(s)*8);prize(s,s.slots[s.stop]);
+    if(s.bonus===3)s.hp=Math.max(1,s.hp-18);
     s.phase='spin'
    }
-  }else if(s.phase==='spin'&&cmd==='boss')room(s,2)
+  }else if(s.phase==='spin'&&cmd==='boss')room(s,2);
+  else if(s.phase==='slots'&&cmd==='pull'){
+   s.reels=symbols.map(()=>Math.floor(rng(s)*3));
+   s.holds=[false,false,false];s.phase='reels'
+  }else if(s.phase==='reels'){
+   if(/^hold[012]$/.test(cmd)&&s.respins){
+    const i=Number(cmd[4]);s.holds[i]=!s.holds[i]
+   }else if(cmd==='respin'&&s.respins&&!s.holds.every(Boolean)){
+    s.reels=s.reels.map((r,i)=>s.holds[i]?r:Math.floor(rng(s)*3));s.respins--
+   }else if(cmd==='take'){
+    const pay=payout(s);
+    s.max+=pay.hp;s.hp+=pay.hp;s.quick=pay.quick;s.power*=1+pay.power/100;
+    if(pay.jackpot)s.earned+=3;
+    s.phase='vault'
+   }
+  }else if(s.phase==='vault'&&['cash','high'].includes(cmd)){
+   s.elite=cmd==='high';
+   if(!s.elite)s.hp=Math.min(s.max,s.hp+30);
+   room(s,4)
+  }else if(s.phase==='cards'&&['hold','higher','lower'].includes(cmd)){
+   if(cmd==='hold')s.shields=1;
+   else{
+    const r=1+Math.floor(rng(s)*8);
+    s.draw=r>=s.face?r+1:r;
+    s.shields=(cmd==='higher')===(s.draw>s.face)?2:0
+   }
+   s.phase='reveal'
+  }else if(s.phase==='reveal'&&cmd==='lady')room(s,5)
  }
  function layout(s){
   const a=wheel.slice();
@@ -228,9 +354,10 @@ const Pit=(()=>{
  function finish(meta,s){
   if(s.banked||!['win','loss'].includes(s.phase))return;
   s.banked=true;meta.souls+=s.earned;meta.runs++;if(s.phase==='win')meta.wins++;
+  if(s.phase==='win'&&s.room===2)meta.ticket={weapon:s.weapon,level:s.level,bonus:s.bonus};
   meta.history.unshift({time:Math.round(s.t),weapon:s.weapon,level:s.level,room:s.room,elite:s.elite,bonus:s.bonus,win:s.phase==='win',kills:s.kills});
   meta.history.length=Math.min(8,meta.history.length)
  }
- return {W,H,step,clamp,TAU,pillars,maps,base,start,tick,act,layout,finish,guns,wheelNames,perks}
+ return {ticket,upstairs,payout,symbols,W,H,step,clamp,TAU,pillars,maps,base,start,tick,act,layout,finish,guns,wheelNames,perks}
 })();
 if(typeof module!=='undefined')module.exports=Pit;

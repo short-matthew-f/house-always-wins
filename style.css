@@ -189,3 +189,43 @@ canvas{z-index:1}
  .panel.split.saloon .hire{padding:7px 10px}
  .panel.wheel .half{gap:7px}
 }
+
+/* The Lucky Seven */
+:is(.second,.slots,.reels,.vault,.cards,.reveal).panel{
+ background:radial-gradient(ellipse at 50% 10%,#155954,transparent 65%),linear-gradient(#102b37,#160e21);
+}
+.neon{font:900 58px/1.3 Display,serif;color:#fff1c2;letter-spacing:.06em;text-shadow:0 3px #c83a26,0 0 12px #ffbe50}
+.machine,.hand{display:flex;align-items:center;justify-content:center;gap:9px}
+.machine{background:#210f22;padding:9px;border-radius:13px;border:4px double #ffc771;box-shadow:0 4px #83412f}
+.reel{flex:1;min-width:0;display:flex;align-items:center;flex-direction:column;gap:6px;padding:4px 4px 7px;overflow:hidden;color:var(--paper)}
+.reel.locked{border-color:var(--mint);background:#184444;color:var(--mint)}
+.reel:disabled{opacity:1}
+.reel small{font-size:13px;font-weight:900}
+.symbol,.playing{display:grid;place-items:center;width:100%;border-radius:6px;color:#bd1a30;background:linear-gradient(#e0a962,#fff6d0 21%,#fff6d0 77%,#efc682);text-shadow:0 2px #ffc66b;font:900 48px/1.35 Georgia,serif}
+.sym1{color:#016869}
+.sym2{color:#b22054}
+.playing{width:78px;aspect-ratio: .72;line-height:.9;padding:8px;margin:6px 0;box-shadow:0 3px #cb7848,0 6px #210c19;border:4px double #b36b4d}
+.playing b{font-size:30px}
+.concealed{background:repeating-linear-gradient(55deg,#702037 0 5px,#591831 5px 7px);border-color:var(--gold);color:var(--gold)}
+.rolling{animation:reel .14s 6 linear}
+.turn{animation:turn .25s linear 2}
+@keyframes reel{0%{transform:translateY(-50%);opacity:.4}50%{transform:none;opacity:1}100%{transform:translateY(50%);opacity:.4}}
+@keyframes turn{50%{transform:rotateY(90deg)}}
+@media(prefers-reduced-motion:reduce){.rolling,.turn{animation:none}}
+@media(orientation:landscape) and (max-height:650px){
+ .panel.split.saloon .hire{padding-block:6px;font-size:16px}
+ .saloon .hire small{line-height:1.1}
+ .panel.split .machine button{padding-inline:3px}
+ .symbol{font-size:40px}
+}
+@media(max-width:370px){
+ .panel.split .machine button{padding-inline:3px}
+ .home .gold{font-size:17px}
+ .score small{font-size:11px}
+ .panel.split .row button{font-size:14px;padding-inline:6px}
+}
+@media(orientation:portrait) and (max-height:610px){
+ .saloon .hire{padding-block:6px}
+ .saloon .hire small{font-size:13px;line-height:1.16}
+ .saloon summary{padding:6px}
+}

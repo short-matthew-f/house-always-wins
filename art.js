@@ -31,7 +31,7 @@ const Art=(()=>{
  function prepare(k){
   which=k;floor.width=canvas.width;floor.height=canvas.height;c=floor.getContext('2d');
   c.setTransform(scale,0,0,scale,0,0);c.lineJoin='round';
-  const tone=['#64253a','#154044','#45203d'][k],dim=['#280f21','#0c202b','#1f1026'][k];
+  const tone=['#64253a','#154044','#45203d','#036259','#284278','#4d277b'][k],dim=['#280f21','#0c202b','#1f1026','#071f28','#131830','#1d0f31'][k];
   const g=c.createRadialGradient(180,196,18,180,206,245);g.addColorStop(0,tone);g.addColorStop(1,dim);
   rect(0,0,W,H,'#120f1c');
   rect(9,9,W-18,H-18,g,20,'#a36339',2);
@@ -58,7 +58,14 @@ const Art=(()=>{
    at(0,0,i*TAU/32);line(0,45,0,60,'#e9b460',.8);
    if(!(i%4))path('M-4 70L0 86 4 70Z',gold,null);done()
   }
-  path('M0 -31C-7 -18 -36 -7 -24 9Q-15 20 -4 9L-10 24H10L4 9Q16 20 24 9C36 -7 7 -18 0 -31Z',gold,null);
+  if(k>=3){
+   c.globalAlpha=.42;
+   for(let j=-1;j<=1;j++){
+    rect(j*31-14,-22,28,44,'#100d22',5,gold,2);
+    text(j*31,12,'7',32,white)
+   }
+   for(const y of [-39,39])for(let j=-2;j<=2;j++)oval(j*12,y,2.5,2.5,gold)
+  }else path('M0 -31C-7 -18 -36 -7 -24 9Q-15 20 -4 9L-10 24H10L4 9Q16 20 24 9C36 -7 7 -18 0 -31Z',gold,null);
   done();
   for(const x of [0,360])for(const y of [110,310]){
    at(x,y);glow(0,0,85,'#ff9c344f');rect(-8,-22,16,44,ink,4,'#d99546',2);
@@ -76,13 +83,20 @@ const Art=(()=>{
    for(const x of [-36,36]){glow(x,7,32,'#ffc96482');oval(x,7,3,3,'#fff6ad')}
    done()
   }
+  if(k>=3){
+   for(const x of [13,347])for(let i=0;i<16;i++){
+    const y=45+i*22;
+    if(Math.abs(y-210)<24||Math.abs(y-110)<22||Math.abs(y-310)<22)continue;
+    oval(x,y,2.6,2.6,i%2?mint:gold,ink)
+   }
+  }
   for(const {x,y} of pillars){
    at(x,y);oval(3,6,23,19,'#0d0b1777');
    for(const [j,r,h,col] of [[2,19,14,ink],[0,19,14,'#bb7847'],[-3,17,13,'#382437']])oval(0,j,r,h,col,ink,1.5);
    rect(-14,-17,28,16,'#422637',2,ink,2);
    for(const xx of [-11,-5,1,7])rect(xx,-16,3,15,'#96604a');
    oval(0,-14,17,13,'#bd7046',ink,2);oval(0,-17,17,12,'#f0b258',ink,1.5);oval(0,-17,13,9,'#44273e');
-   path('M-6 -17L0 -23 6 -17 0 -11Z',k===2?mint:gold,null);done()
+   path('M-6 -17L0 -23 6 -17 0 -11Z',k>=2?mint:gold,null);done()
   }
   c=ctx
  }
@@ -107,8 +121,71 @@ const Art=(()=>{
   if(p.shot>.14||p.burst)path('M21 -2L26 -5 25 -2 34 0 25 2 26 5 21 2Z','#fff5a6','#ff982c',1);
   done()
  }
+ function lady(f){
+  // The croupier's tail, velvet cloak and crown are drawn in separate layers.
+  const wave=Math.sin(f.age*4);
+  at(0,0,wave*.05);
+  path('M16 17Q43 21 35 -6Q30 -19 25 -7Q23 -3 29 1Q30 10 17 8Z','#412452',gold,2);
+  path('M-9 -6Q-15 9 -28 22L-16 19 -7 24 2 19 14 24 25 19Q12 6 10 -6Z','#b31d55',gold,2);
+  path('M-12 0L-9 19Q0 24 10 19L13 0Z','#1b1233');
+  path('M-10 0L0 13 10 0M0 10V21',null,gold,2);
+  for(const j of [-1,1]){
+   at(18*j,6+wave*2*j,j*.4);
+   oval(0,0,7,6,'#362042',gold,2);
+   if(j<0){rect(-6,-15,12,16,white,2,ink,1.3);path('M0 -13L4 -7 0 -2 -4 -7Z',red,null)}
+   done()
+  }
+  path('M-19 -12L-22 -31 -8 -23Q0 -27 8 -23L21 -31 19 -12Q25 4 0 6Q-23 4 -19 -12Z','#211731',gold,2);
+  for(const j of [-1,1]){
+   at(0,0);c.scale(j,1);
+   path('M12 -21L18 -25 17 -17Z','#ed5276',null);
+   path('M3 -10L16 -15Q13 -1 4 -5Z',f.mode==='stun'?white:mint,null);
+   oval(9,-9,1.2,4,ink);
+   path('M13 -3L24 -5M14 -1L23 1',null,white,1.2);done()
+  }
+  path('M-4 -4L0 0 4 -4Z','#ff7d87',null);
+  path('M-10 -22L-14 -34 -5 -30 0 -41 6 -30 14 -34 10 -22Z',gold);
+  path('M0 -34L4 -28 0 -24 -4 -28Z','#e22e61',null);
+  done()
+ }
+ function lanes(l){
+  const h=l.horizontal,w=h?140:120,length=h?360:420;
+  const progress=1-Math.max(0,l.ttl)/l.duration;
+  for(let i=0;i<3;i++){
+   const safe=l.safe===i,col=safe?gold:'#ff4558';
+   at(0,0);if(h)c.transform(0,1,1,0,0,0);
+   c.translate(i*w,0);
+   c.globalAlpha=l.ttl<=0?Math.max(0,1+l.ttl/.24)*.58:(safe?.13:.08)+progress*.13;
+   rect(0,10,w,length-20,col);
+   c.globalAlpha=.43;
+   if(!safe){
+    c.save();c.clip();
+    for(let y=-w;y<length;y+=32)line(0,y,w,y+w,'#ff34484a',5);
+    done()
+   }
+   c.globalAlpha=.94;
+   for(let j=0;j<2;j++){
+    const x=j?w-3:3;
+    line(x,10,x,length-10,col,safe?3:1);
+    at(w/2,j?length-26:26);
+    rect(-w*.34,-3,w*.68,6,ink,2);
+    rect(-w*.34,-2,w*.68*progress,4,col,2);done()
+   }
+   done();
+   const x=h?180:(i+.5)*120,y=h?(i+.5)*140:210;
+   if(safe){
+    at(x,y);c.rotate(Math.PI*.25);rect(-21,-21,42,42,'#371d18aa',6,gold,2);done();
+    text(x,y+10,'★',29,gold)
+   }else{
+    for(let j of [-1,1]){
+     const dx=h?j*96:0,dy=h?0:j*106;
+     text(x+dx,y+dy+7,'×',23,'#ff706a')
+    }
+   }
+  }
+ }
  function enemy(f){
-  const t=f.age,m=f.type,boss=m==='D';
+  const t=f.age,m=f.type,boss=m==='D'||m==='L';
   at(f.x,f.y);
   if(f.delay>0){
    oval(0,0,f.r+7,f.r+7,'#ff414437',red,1.5);
@@ -116,7 +193,18 @@ const Art=(()=>{
   }
   oval(0,f.r*.6,f.r*1.25,f.r*.56,'#0b071686');
   at(0,Math.sin(t*8+f.id)*1.6);
-  if(m==='c'){
+  if(m==='L')lady(f);
+  else if(m==='g'){
+   oval(0,-4,12,14,'#08223a',gold,2);
+   for(const j of [-1,1]){
+    at(0,-3,.26*j*Math.sin(t*19));c.scale(j,1);
+    path('M3 -7Q20 -17 19 -6L12 5 4 9Z','#079995',gold,1.6);
+    path('M7 -1L15 -6M5 5L11 0',null,mint,1.4);
+    done()
+   }
+   oval(0,-8,7,7,ink,gold);oval(0,-8,4,4,f.mode==='aim'?red:mint);
+   path('M-5 1L0 -1 5 1 0 10Z',gold,null)
+  }else if(m==='c'){
    c.rotate(.2*Math.sin(t*7));rect(-10,-14,20,27,'#ffe2aa',3,ink,2);
    rect(-8,-11,16,21,null,2,'#9c4738');
    path('M0 -8L7 0 0 9 -7 0Z','#ed2d40',null);
@@ -151,7 +239,8 @@ const Art=(()=>{
  }
  function effect(type,a,b){
   if(type==='hurt')flash=.24;
-  const spark=['kill','dash','stun','crit','hurt','cut','slam'].includes(type);
+  if(type==='cash'||type==='block')fx.push({x:a.x,y:Math.max(50,a.y-36),dx:0,dy:-32,t:.66,col:type==='cash'?gold:mint,label:type==='cash'?'PAYLINE!':'BLOCK'});
+  const spark=['cash','block','kill','dash','stun','crit','hurt','cut','slam'].includes(type);
   if(!spark&&type!=='arc'&&type!=='hit')return;
   const col=type==='hurt'?red:type==='dash'||type==='cut'?mint:gold;
   if(spark)for(let i=0;i<7;i++){
@@ -168,12 +257,14 @@ const Art=(()=>{
   if(which!==s.room)prepare(s.room);
   c=ctx;c.setTransform(1,0,0,1,0,0);c.drawImage(floor,0,0);
   c.setTransform(scale,0,0,scale,0,0);c.lineJoin=c.lineCap='round';
+  if(s.lane)lanes(s.lane);
   for(const f of s.foes)if(f.mode==='aim'){
    at(f.x,f.y,f.a);
    if(f.type==='D'){
     rect(0,-24,475,48,'#ff30383b');line(0,-24,475,-24,red,1.5);line(0,24,475,24,red,1.5);
     for(let i=30;i<440;i+=30){at(i,0);path('M-6 -8L3 0 -6 8',null,'#ff9679',3);done()}
-   }else line(0,0,220,0,'#ff6a68a8',1);
+   }else if(f.type==='g'){line(0,0,500,0,'#ff637c9e',3);line(0,0,500,0,'#ffd8ae',1)}
+   else line(0,0,220,0,'#ff6a68a8',1);
    done()
   }
   for(const f of s.foes)enemy(f);
@@ -182,6 +273,12 @@ const Art=(()=>{
    oval(p.x,p.y,51,51,'#54ffcd0b','#89ffe362',1);
    for(let j=0;j<s.level*3;j++){
     at(p.x,p.y,s.t*4+j*TAU/(s.level*3));path('M-8 46Q7 44 17 55L-6 51Z',mint,ink,1.8);done()
+   }
+  }
+  if(s.shields){
+   oval(p.x,p.y-9,21,24,'#00e7fa12',mint,1.5);
+   for(let i=0;i<s.shields;i++){
+    at(p.x,p.y-9,s.t*2+Math.PI*i);path('M-7 18Q0 23 7 18L6 24 0 27 -6 24Z',mint,ink,1);done()
    }
   }
   hero(p,s.t,moving);

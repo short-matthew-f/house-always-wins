@@ -1,12 +1,18 @@
 # House Always Wins
 
-[Play The Velvet Lobby](https://short-matthew-f.github.io/house-always-wins/)
+[Play House Always Wins](https://short-matthew-f.github.io/house-always-wins/)
 
-A one-floor action roguelike playtest. Survive two rooms, cheat at dice and roulette, then get past the Doorman. No accounts, money or real prizes. Runs and hires stay on this device.
+A two-stage action roguelike playtest. Cheat at dice and roulette in the Velvet Lobby, then defeat the Doorman to reach The Lucky Seven. No accounts, money or real prizes. Runs and hires stay on this device.
 
 Drag to steer or use WASD or arrow keys. The six-shooter aims automatically. Dodge (Space) rolls in your last direction and Fan (F) fires ten rapid shots. Pause with Escape or the top-right button. Rotating pauses a fight. The game can be installed on the Home Screen after the first online visit. Updates wait for the title or a run report.
 
 Last Call shows your last eight runs and lets you spend souls on permanent upgrades. Each clear pays out at the end of a run, including a defeat. Abandoning the run forfeits its payout.
+
+## Stage II · The Lucky Seven
+
+Choose Stage II on the title screen or continue after a Doorman win. Each stage banks its own payout and has a separate retry. Stage II always starts at full health with the weapon, rank and roulette effect from the latest Stage I win. A new Stage I victory replaces that loadout. Old saves use the most recent Doorman win in history. If the victory has scrolled out of history, the default is Halo and Power.
+
+Get inside the gold lane before the edge meters fill. It clears enemy shots, damages the room and stuns Lady Luck. Use the slots to stack bonuses, hold individual reels and respin the rest. Hire Kit at Last Call for a second respin. Before the boss, keep one shield or bet on the next card for two.
 
 ## Build
 
@@ -19,3 +25,9 @@ The first scripted circular path with Fan cleared both routes every time. I adde
 Phone-sized Chromium and WebKit checks covered wagering, resuming, changing orientation and retrying. The initial landscape roulette result put the next button below the screen, so short landscape layouts now put choices beside the outcome. Additional Chromium checks covered simultaneous movement and dodge, plus offline resumption.
 
 For the next pass, check when players first move voluntarily, whether they notice a reason to take the VIP door, and whether they can deliberately stun the Doorman on a repeat run.
+
+## Playtest 0.2 · The Lucky Seven · 4521c798b1a76ac9
+
+Scripted continuous circling with Fan won 18 of 72 Mint runs with base weapons. Steering toward the gold lanes and using Fan won 72 of 72. Keep the lanes as the main source of damage against Lady Luck and watch how readily phone players recognize the timing. High Stakes also yielded to that strategy, so test its difficulty on a physical phone before tightening the timing.
+
+The final High Stakes wave initially had more enemies than spawn offsets. The simulation now assigns a distinct offset for each of the twelve gates. Regression tests exercise the largest wave, payout boundaries and old unlocks. A Chromium keyboard run played both stages from a new profile. WebKit started with a prior Doorman victory. Both tested rotation, a reload after holding a reel, buying Kit and retrying the new floor. Stage II combat lasted about one minute in those runs.
