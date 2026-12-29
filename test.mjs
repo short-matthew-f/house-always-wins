@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import P from './engine.js';
+function fresh(perks=[]){return P.start({...P.base(),perks},123)}
+for(let pip=1;pip<=6;pip++){
+ for(const direction of ['left','right']){
+  const s=fresh();Object.assign(s,{phase:'prize',pip});
+  P.act(s,direction);
+  const shifted=s.pip;
+  assert.equal(shifted,(pip+(direction==='left'?4:6))%6+1);
+  P.act(s,direction);assert.equal(s.pip,shifted);
+  P.act(s,'keep');assert.equal(s.weapon,Math.floor((shifted-1)/2));
+ }
+}
+for(const perks of [[],P.perks]){
+ const rolled=new Set(),stops=new Set();
+ for(let i=0;i<100;i++){
+  const s=fresh(perks);s.phase='dice';s.seed=i*38277;
+  const max=perks.length?120:100;assert.equal(s.hp,max);
+  P.act(s,'roll');P.act(s,'double');rolled.add(s.risk);
+  const won=s.risk>=(perks.length?3:4);
+  assert.equal(s.level,won?2:1);assert.equal(s.hp,won?max:max-24);
+  P.act(s,'next');P.act(s,'safe');assert.equal(s.hp,max);
+  s.phase='wheel';s.hp=10;
+  P.act(s,i%2?'red':'blue');
+  assert.equal(P.layout(s).filter(v=>v===3).length,perks.length?0:1);
+  P.act(s,'spin');stops.add(s.stop);
+  assert.equal(s.bonus,P.layout(s)[s.stop]);
+  assert.equal(s.hp,[10,10,50,1][s.bonus]);assert.equal(s.power,[1.5,1,1,1.25][s.bonus]);
+  assert.equal(s.haste,s.bonus===1?1.75:1);assert.equal(s.max,max+(s.bonus===2?40:0));
+  const copy=JSON.parse(JSON.stringify(s));P.act(copy,'spin');assert.deepEqual(copy,s)
+ }
+ assert.equal(rolled.size,6);assert.equal(stops.size,8)
+}
+const broke=fresh();Object.assign(broke,{hp:24,phase:'prize',pip:2});P.act(broke,'double');assert.equal(broke.phase,'prize');
+const boss=fresh();boss.phase='spin';P.act(boss,'boss');P.tick(boss,{});
+Object.assign(boss.foes[0],{mode:'rush',delay:0,x:91,y:93,a:Math.PI/2});
+for(let i=0;i<5;i++)P.tick(boss,{});
+assert.equal(boss.foes[0].mode,'stun');
+const results=[];
+for(const door of ['safe','elite','idle']){
+ let wins=0;
+ for(let i=1;i<=25;i++){
+  const meta=P.base();let s=P.start(meta,i*78191);
+  for(let j=0;j<60*160;j++){
+   const t=s.t*1.12;
+   P.tick(s,door==='idle'?{}:{x:180+115*Math.cos(t)-s.p.x,y:210+134*Math.sin(t)-s.p.y,fan:j%120===40});
+   if(s.phase==='fight')continue;
+   if(s.phase==='win'||s.phase==='loss')break;
+   for(const choice of !s.room?['roll','keep',door==='elite'?'elite':'safe']:['spin','boss'])P.act(s,choice);
+   s=JSON.parse(JSON.stringify(s));
+  }
+  if(s.phase==='win'){wins++;assert.equal(s.earned,door==='elite'?12:9);results.push(s.t)}
+  else {assert.equal(s.phase,'loss');assert.ok(s.last)}
+  P.finish(meta,s);P.finish(meta,s);
+  assert.equal(meta.souls,s.earned);assert.equal(meta.runs,1);assert.equal(meta.history.length,1)
+ }
+ console.log(door,wins+'/25 won');
+ if(door==='idle')assert.equal(wins,0);
+ else assert.ok(wins>0)
+}
+console.log('Winning combat seconds',Math.round(Math.min(...results)),Math.round(Math.max(...results)));

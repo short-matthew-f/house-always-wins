@@ -1,0 +1,236 @@
+'use strict';
+// The simulation owns combat, odds and payouts. Art and input never consume its rolls.
+const Pit=(()=>{
+ const TAU=Math.PI*2,W=360,H=420,step=1/60;
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+ const pillars=[{x:91,y:152,r:18},{x:269,y:268,r:18}];
+ const gates=[[60,27],[180,27],[300,27],[334,116],[334,210],[334,335],[295,393],[180,393],[55,393],[26,335],[26,210],[26,108]];
+ const guns=['Halo','Live wire','Buckshot'];
+ const wheelNames=['Power','Haste','Heart','Debt'];
+ const wheel=[0,3,1,0,2,3,1,0];
+ const perks=['widow','loaded','coat'];
+ const base=()=>({souls:0,wins:0,runs:0,perks:[],history:[],sound:true});
+ function rng(s){
+  s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296
+ }
+ function start(meta,seed){
+  let hp=meta.perks.includes('coat')?120:100;
+  const s={seed,perks:[...meta.perks],max:hp,hp,weapon:-1,level:1,power:1,haste:1,bonus:-1,
+    earned:0,t:0,kills:0,elite:false,phase:'fight',down:false,nudged:false,uid:0};
+  room(s,0);return s
+ }
+ const maps=[
+  [[0,'cc'],[2.8,'ccc'],[5.8,'ctcb'],[9,'ccbc'],[13,'tccbc'],[17,'btcbcc']],
+  [[0,'ctcc'],[2.6,'ccbbc'],[6,'tctccb'],[9,'cbcbc'],[13,'ccctcc'],[17,'bctcbt'],[21,'bcbtccb']],
+  [[0,'D']]
+ ];
+ function room(s,k){
+  s.phase='fight';s.room=k;s.clock=0;s.spawn=0;s.foes=[];s.shots=[];s.rings=[];s.serial=0;
+  s.p={x:180,y:k===2?310:215,r:10,a:-Math.PI/2,dir:-Math.PI/2,dash:0,inv:0,cool:0,fan:0,burst:0,shot:0,ammo:6,reload:0};
+ }
+ function spawn(s,type,index){
+  const [x,y]=gates[index%12],def={c:[29,11,44],b:[22,10,66],t:[52,13,16],D:[1700,25,44]}[type];
+  const hp=Math.round(def[0]*(s.room===1?(s.elite?1.48:1.14):1));
+  s.foes.push({id:++s.uid,type,x:type==='D'?180:x,y:type==='D'?83:y,r:def[1],hp,max:hp,speed:def[2]*(s.elite&&s.room===1?1.2:1),delay:type==='D'?.45:.56,cd:type==='D'?1.65:1.3+rng(s)*1.5,mode:'walk',age:0,blink:0,blade:0,turn:0,a:0})
+ }
+ function enter(s,types){
+  const n=Math.floor(rng(s)*12);
+  for(const [i,type] of [...types].entries()){
+   let gate=(n+[0,5,8,3,10,6,1,9][i])%12;
+   for(let j=0;j<12;j++){
+    const [x,y]=gates[gate];
+    if(Math.hypot(x-s.p.x,y-s.p.y)>94&&!s.foes.some(f=>f.delay>0&&Math.hypot(x-f.x,y-f.y)<25))break;
+    gate=(gate+1)%12
+   }
+   spawn(s,type,gate)
+  }
+ }
+ function repel(a,b,r){
+  const d=dist(a,b);
+  if(d<r){const t=angle(b,a);a.x+=Math.cos(t)*(r-d);a.y+=Math.sin(t)*(r-d);return true}
+  return false
+ }
+ function walk(a,dir,v){
+  a.x+=Math.cos(dir)*v;a.y+=Math.sin(dir)*v;
+  let crash=false;
+  for(const b of pillars)if(repel(a,b,b.r+a.r))crash=true;
+  const x=clamp(a.x,13+a.r,W-13-a.r),y=clamp(a.y,13+a.r,H-13-a.r);
+  crash=crash||a.x!==x||a.y!==y;a.x=x;a.y=y;
+  return crash
+ }
+ function chase(f,p,v){
+  let dir=angle(f,p);
+  for(const b of pillars){
+   const a=angle(f,b)-dir,d=dist(f,b),side=Math.sin(a)*d;
+   if(Math.cos(a)>0&&d<b.r+f.r+12&&Math.abs(side)<b.r+f.r+1&&d<dist(f,p))
+    dir=angle(f,b)+(side>=0?-1:1)*1.42
+  }
+  walk(f,dir,v)
+ }
+ function bullet(s,o,a,speed,hit,hostile=false){
+  s.shots.push({x:o.x,y:o.y,dx:speed*Math.cos(a),dy:speed*Math.sin(a),hit,hostile,r:hostile?5:3,ttl:4})
+ }
+ const nearest=(o,arr,except)=>arr.reduce((best,f)=>f.hp>0&&f.delay<=0&&f!==except&&(!best||dist(o,f)<dist(o,best))?f:best,null);
+ function hurt(s,amt,emit,source){
+  if(s.p.inv>0||s.hp<=0)return;
+  s.last=source+" (−"+amt+" HP)";s.hp=Math.max(0,s.hp-amt);s.p.inv=.79;emit('hurt',s.p,amt)
+ }
+ function hit(s,f,n,emit){
+  if(f.hp<=0)return;
+  n=Math.round(n*s.power*(f.mode==='stun'?1.75:1));
+  f.hp-=n;f.blink=.075;emit('hit',f,n);
+  if(f.hp<=0){s.kills++;emit('kill',f)}
+ }
+ function barrage(s,f,count,emit){
+  for(let i=0;i<count;i++)bullet(s,f,i*TAU/count+f.turn*.4,95,13,true);
+  emit('fire',f)
+ }
+ function updateBoss(s,f,emit){
+  const p=s.p;
+  if(f.mode==='aim'){
+   if(f.cd<=0){f.mode='rush';f.cd=.86;emit('charge',f)}
+  }else if(f.mode==='rush'){
+   const crash=walk(f,f.a,468*step);
+   if(dist(f,p)<f.r+p.r+1)hurt(s,26,emit,'Charge');
+   if(crash||f.cd<=0){
+    const column=pillars.some(b=>dist(f,b)<b.r+f.r+.2);
+    f.mode=column?'stun':'rest';f.cd=column?2.15:.62;
+    emit(column?'stun':'slam',f);
+    if(!column)barrage(s,f,10,emit)
+   }
+  }else if(f.mode==='rest'||f.mode==='stun'){
+   if(f.cd<=0){f.mode='walk';f.cd=1.9;f.turn++;
+    barrage(s,f,f.hp<f.max/2?20:14,emit);if(f.turn%2)enter(s,f.hp<f.max/2?'bcct':'cc')}
+  }else{
+   chase(f,p,f.speed*step);f.a=angle(f,p);
+   if(f.cd<=0){if(f.turn)barrage(s,f,10,emit);f.mode='aim';f.cd=.92;emit('tell',f)}
+  }
+ }
+ function tick(s,input,emit=()=>{}){
+  if(s.phase!=='fight')return;
+  const dt=step,p=s.p,foes=s.foes;
+  s.t+=dt;s.clock+=dt;
+  const wave=maps[s.room][s.spawn];
+  if(wave&&s.clock>=wave[0]){enter(s,wave[1]+(s.room===1&&s.elite?(s.spawn%2?'b':'c'):''));s.spawn++}
+  for(const k of ['inv','cool','fan','dash','shot','reload'])p[k]=Math.max(0,p[k]-dt);
+  if(input.x||input.y)p.dir=Math.atan2(input.y,input.x);
+  if(input.dash&&!p.cool){
+   p.cool=2.35;p.dash=.155;p.roll=p.dir;p.inv=Math.max(p.inv,.35);emit('dash',p)
+  }
+  if(input.fan&&!p.fan){p.burst=10;p.fan=6;p.shot=0;p.reload=0;p.ammo=6;emit('fan',p)}
+  if(p.dash)walk(p,p.roll,505*dt);
+  else if(input.x||input.y)walk(p,p.dir,127*Math.min(1,Math.hypot(input.x,input.y))*dt);
+  const target=nearest(p,foes);
+  if(target)p.a=angle(p,target);
+  if(target&&!p.shot&&!p.reload){
+   p.shot=p.burst?.065:(.196/s.haste);s.serial++;
+   const heavy=!p.burst&&p.ammo===1;
+   bullet(s,p,p.a,470,heavy?27:14);
+   if(s.weapon===2)for(let i=1;i<=s.level;i++)for(const sign of [-1,1])bullet(s,p,p.a+sign*.165*i,450,10);
+   if(s.weapon===1&&s.serial%3===0){
+    let prev=p;const pool=foes.slice();
+    for(let i=0;i<1+2*s.level;i++){
+     const next=nearest(prev,pool);if(!next)break;
+     emit('arc',prev,next);hit(s,next,17*s.level,emit);
+     pool.splice(pool.indexOf(next),1);prev=next
+    }
+   }
+   emit(heavy?'crit':'shot',p);
+   if(p.burst)p.burst--;
+   else if(!--p.ammo){p.reload=.56/s.haste;p.ammo=6}
+  }
+  for(const f of foes){
+   if(f.hp<=0)continue;
+   f.age+=dt;f.delay-=dt;f.blink-=dt;f.blade-=dt;
+   if(f.delay>0)continue;
+   if(s.weapon===0&&f.blade<=0&&dist(p,f)<f.r+52){
+    f.blade=.28;hit(s,f,23*s.level,emit);emit('cut',f);
+    if(f.hp<=0)continue
+   }
+   f.cd-=dt;
+   if(f.type==='D')updateBoss(s,f,emit);
+   else{
+    if(f.type==='t'){
+     if(dist(f,p)>155)chase(f,p,f.speed*dt);
+     if(f.cd<.65&&f.mode==='walk'){f.a=angle(f,{x:p.x+Math.cos(p.dir)*42,y:p.y+Math.sin(p.dir)*42});f.mode='aim'}
+     if(f.cd<=0){
+      for(const i of [-2,-1,0,1,2])bullet(s,f,f.a+i*.31,128,12,true);
+      emit('fire',f);f.cd=2.6;f.mode='walk'
+     }
+    }else{
+     const speed=f.type==='b'&&f.cd<.5?f.speed*2:f.speed;
+     if(f.cd<0)f.cd=2.1;
+     chase(f,p,speed*dt)
+    }
+    for(const other of foes)if(other!==f&&other.delay<=0)repel(f,other,f.r+other.r-2);
+    walk(f,0,0)
+   }
+   if(f.mode!=='stun'&&dist(f,p)<f.r+p.r)hurt(s,f.type==='D'?18:12,emit,{c:'Card',b:'Bat',t:'Bellhop',D:'Doorman'}[f.type])
+  }
+  for(const q of s.shots){
+   q.ttl-=dt;q.x+=q.dx*dt;q.y+=q.dy*dt;
+   if(q.x<0||q.y<0||q.x>W||q.y>H||q.hostile&&pillars.some(b=>dist(q,b)<b.r+3))q.ttl=0;
+   if(q.ttl<=0)continue;
+   if(q.hostile){
+    if(dist(p,q)<p.r+q.r){q.ttl=0;hurt(s,q.hit,emit,q.hit===13?'Chip volley':'Bellhop shot')}
+   }else{
+    const f=foes.find(f=>f.hp>0&&f.delay<=0&&dist(q,f)<f.r+4);
+    if(f){q.ttl=0;hit(s,f,q.hit,emit)}
+   }
+  }
+  s.shots=s.shots.filter(q=>q.ttl>0);s.foes=foes.filter(f=>f.hp>0);
+  if(s.hp<=0){s.phase='loss';s.earned+=1}
+  else if(s.room===2&&!s.foes.some(f=>f.type==='D')){s.phase='win';s.earned+=5}
+  else if(!s.foes.length&&s.spawn===maps[s.room].length){
+   s.earned+=s.room===0?2:s.elite?5:2;
+   s.phase=s.room===0?'dice':'wheel'
+  }
+ }
+ function act(s,cmd){
+  const has=k=>s.perks.includes(k);
+  if(s.phase==='dice'&&cmd==='roll'){
+   s.pip=1+Math.floor(rng(s)*6);s.phase='prize'
+  }else if(s.phase==='prize'){
+   if((cmd==='left'||cmd==='right')&&!s.nudged){
+    s.pip=1+(s.pip+(cmd==='left'?4:6))%6;s.nudged=true
+   }else if(cmd==='keep'||cmd==='double'&&s.hp>24){
+    s.weapon=Math.floor((s.pip-1)/2);s.down=cmd==='double';
+    if(s.down){
+     s.risk=1+Math.floor(rng(s)*6);
+     if(s.risk>=(has('loaded')?3:4))s.level=2;
+     else s.hp-=24;
+     s.phase='risk'
+    }else s.phase='route'
+   }
+  }else if(s.phase==='risk'&&cmd==='next')s.phase='route';
+  else if(s.phase==='route'&&['safe','elite'].includes(cmd)){
+   s.elite=cmd==='elite';
+   if(!s.elite)s.hp=Math.min(s.max,s.hp+30);
+   room(s,1)
+  }else if(s.phase==='wheel'){
+   if(cmd==='red'||cmd==='blue')s.pick=cmd==='red'?0:1;
+   if(cmd==='spin'){
+    s.slots=layout(s);s.stop=Math.floor(rng(s)*8);s.bonus=s.slots[s.stop];
+    if(s.bonus===0)s.power=1.5;
+    if(s.bonus===1)s.haste=1.75;
+    if(s.bonus===2){s.max+=40;s.hp+=40}
+    if(s.bonus===3){s.power=1.25;s.hp=Math.max(1,s.hp-18)}
+    s.phase='spin'
+   }
+  }else if(s.phase==='spin'&&cmd==='boss')room(s,2)
+ }
+ function layout(s){
+  const a=wheel.slice();
+  a[1]=s.pick??0;if(s.perks.includes('widow'))a[5]=s.pick??0;
+  return a
+ }
+ function finish(meta,s){
+  if(s.banked||!['win','loss'].includes(s.phase))return;
+  s.banked=true;meta.souls+=s.earned;meta.runs++;if(s.phase==='win')meta.wins++;
+  meta.history.unshift({time:Math.round(s.t),weapon:s.weapon,level:s.level,room:s.room,elite:s.elite,bonus:s.bonus,win:s.phase==='win',kills:s.kills});
+  meta.history.length=Math.min(8,meta.history.length)
+ }
+ return {W,H,step,clamp,TAU,pillars,maps,base,start,tick,act,layout,finish,guns,wheelNames,perks}
+})();
+if(typeof module!=='undefined')module.exports=Pit;
