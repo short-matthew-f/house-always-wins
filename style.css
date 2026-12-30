@@ -229,3 +229,56 @@ canvas{z-index:1}
  .saloon .hire small{font-size:13px;line-height:1.16}
  .saloon summary{padding:6px}
 }
+
+/* House of Mirrors */
+:is(.third,.blackjack,.showdown,.gallery,.monte,.find,.queen).panel{
+ background:radial-gradient(ellipse at 50% 15%,#374e79,transparent 65%),linear-gradient(#1d203e,#180e24)
+}
+.glass-btn{color:#caf6ff;background:linear-gradient(#304c75,#262a54);border-color:#8edef2;box-shadow:inset 0 0 0 3px #162343}
+.mirrormark{display:flex;align-items:center;justify-content:center;gap:21px;margin:14px 0;color:#a4f9ff;font:44px/1 Georgia;text-shadow:0 0 14px #3bc8ef}
+.mirrormark b{display:grid;place-items:center;width:64px;height:86px;border:4px double #acf5ff;border-radius:50%;background:linear-gradient(125deg,#294176 30%,#648abb 31% 39%,#324877 40% 60%,#486288 61%);box-shadow:0 4px 0 #0e1330;transform:rotate(-13deg)}
+.mirrormark b:last-child{transform:rotate(13deg)}
+.mirrormark span{position:relative;font-size:30px}
+.mirrormark span:before{content:'';position:absolute;top:50%;left:-22px;right:-22px;height:2px;background:#afffff;box-shadow:0 0 8px cyan}
+.table{display:grid;gap:12px;background:#11172e99;padding:12px 6px 16px;border:3px double #6992ac;border-radius:12px}
+.bj-row span{font-weight:800;color:#c2f0ff;font-size:14px}
+.bj-cards{display:flex;gap:4px;justify-content:center;padding:3px 0}
+.bj-cards .playing{min-width:0;width:57px;height:70px;aspect-ratio:auto;font-size:clamp(18px,7vw,29px);margin:0;padding:4px;border:2px solid #e2b572}
+.bj-cards .playing b{font-size:21px}
+.monte-cards{width:min(100%,270px);display:flex;margin:22px auto 25px}
+.pick-card{display:grid;place-items:center;width:33.3333%;padding:0!important;border:0;background:none;box-shadow:none}
+.pick-card:disabled{opacity:1}
+.pick-card .playing{position:relative;margin:0;width:100%;aspect-ratio:.8;clip-path:inset(0 4% round 8px);border:0}
+.pick-card.chosen{outline:2px solid var(--mint);outline-offset:1px}
+#swapHint{min-height:3em}
+@media(max-height:740px){
+ .home:has(.glass-btn) .portrait{width:min(100%,calc(var(--h)*.37))}
+ .home:has(.glass-btn) .intro{gap:8px}
+ .home:has(.glass-btn) .intro button{min-height:44px}
+ .home:has(.glass-btn) .intro .gold{font-size:17px}
+ .saloon .hire{padding-block:6px}
+ .saloon .hire small{line-height:1.15;font-size:13px}
+ .saloon .half{gap:6px}
+}
+@media(orientation:landscape) and (max-height:650px){
+ .table{gap:7px;padding:5px 5px 9px}
+ .bj-cards .playing{height:clamp(46px,15dvh,77px);width:48px;font-size:22px}
+ .bj-cards .playing b{font-size:16px}
+ .home:has(.glass-btn) .portrait{width:min(99%,calc(var(--h)*.63))}
+ .panel.split.saloon .hire{font-size:15px;padding-block:5px}
+ .panel.split.saloon .hire small{font-size:12px;margin-top:0}
+ .panel.split.saloon .half:has(.hire){gap:4px}
+ .monte-cards{width:min(100%,230px)}
+}
+@media(max-height:600px) and (orientation:portrait){
+ .home:has(.glass-btn) .portrait{width:calc(var(--h)*.335)}
+ .saloon summary{padding-block:3px}
+}
+@media(max-height:350px) and (orientation:landscape){
+ .blackjack .table,.showdown .table{gap:4px}
+ .blackjack .bj-row,.showdown .bj-row{display:flex;align-items:center;justify-content:space-evenly;gap:3px}
+ .blackjack .bj-row span,.showdown .bj-row span{font-size:12px;flex-shrink:0}
+ .blackjack .bj-cards,.showdown .bj-cards{min-width:0}
+ .panel.split.saloon .hire{padding-block:3px;min-height:44px}
+ .panel.split.saloon .hire small{line-height:1.05}
+}
